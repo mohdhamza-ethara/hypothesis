@@ -1,13 +1,3 @@
-# This file is part of Hypothesis, which may be found at
-# https://github.com/HypothesisWorks/hypothesis/
-#
-# Copyright the Hypothesis Authors.
-# Individual contributors are listed in AUTHORS.rst and the git log.
-#
-# This Source Code Form is subject to the terms of the Mozilla Public License,
-# v. 2.0. If a copy of the MPL was not distributed with this file, You can
-# obtain one at https://mozilla.org/MPL/2.0/.
-
 """
 This module provides tools for working with the :pypi:`dpcontracts` library,
 because `combining contracts and property-based testing works really well
@@ -15,13 +5,10 @@ because `combining contracts and property-based testing works really well
 
 It requires ``dpcontracts >= 0.4``.
 """
-
 from dpcontracts import PreconditionError
-
 from hypothesis import reject
 from hypothesis.errors import InvalidArgument
 from hypothesis.internal.reflection import proxies
-
 
 def fulfill(contract_func):
     """Decorate ``contract_func`` to reject calls which violate preconditions,
@@ -34,16 +21,4 @@ def fulfill(contract_func):
     This can be used as ``builds(fulfill(func), ...)`` or in the body of the
     test e.g. ``assert fulfill(func)(*args)``.
     """
-    if not hasattr(contract_func, "__contract_wrapped_func__"):
-        raise InvalidArgument(
-            f"{contract_func.__name__} has no dpcontracts preconditions"
-        )
-
-    @proxies(contract_func)
-    def inner(*args, **kwargs):
-        try:
-            return contract_func(*args, **kwargs)
-        except PreconditionError:
-            reject()
-
-    return inner
+    pass

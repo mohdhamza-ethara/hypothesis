@@ -1,19 +1,8 @@
-# This file is part of Hypothesis, which may be found at
-# https://github.com/HypothesisWorks/hypothesis/
-#
-# Copyright the Hypothesis Authors.
-# Individual contributors are listed in AUTHORS.rst and the git log.
-#
-# This Source Code Form is subject to the terms of the Mozilla Public License,
-# v. 2.0. If a copy of the MPL was not distributed with this file, You can
-# obtain one at https://mozilla.org/MPL/2.0/.
-
 """The settings module configures runtime options for Hypothesis.
 
 Either an explicit settings object can be used or the default object on
 this module can be modified.
 """
-
 import contextlib
 import datetime
 import inspect
@@ -21,111 +10,43 @@ import os
 from collections.abc import Collection, Generator, Sequence
 from enum import Enum, EnumMeta, unique
 from functools import total_ordering
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    ClassVar,
-    Optional,
-    TypeVar,
-)
-
-from hypothesis.errors import (
-    InvalidArgument,
-)
+from typing import TYPE_CHECKING, Any, ClassVar, Optional, TypeVar
+from hypothesis.errors import InvalidArgument
 from hypothesis.internal.conjecture.providers import AVAILABLE_PROVIDERS
 from hypothesis.internal.reflection import get_pretty_function_description
 from hypothesis.internal.validation import check_type, try_convert
 from hypothesis.utils.conventions import not_set
 from hypothesis.utils.deprecation import note_deprecation
 from hypothesis.utils.dynamicvariables import DynamicVariable
-
 if TYPE_CHECKING:
     from hypothesis.database import ExampleDatabase
-
-__all__ = ["settings"]
-
-T = TypeVar("T")
-all_settings: list[str] = [
-    "max_examples",
-    "derandomize",
-    "database",
-    "verbosity",
-    "phases",
-    "stateful_step_count",
-    "report_multiple_bugs",
-    "suppress_health_check",
-    "deadline",
-    "print_blob",
-    "backend",
-]
-
+__all__ = ['settings']
+T = TypeVar('T')
+all_settings: list[str] = ['max_examples', 'derandomize', 'database', 'verbosity', 'phases', 'stateful_step_count', 'report_multiple_bugs', 'suppress_health_check', 'deadline', 'print_blob', 'backend']
 
 @unique
 @total_ordering
 class Verbosity(Enum):
     """Options for the |settings.verbosity| argument to |@settings|."""
-
-    quiet = "quiet"
-    """
-    Hypothesis will not print any output, not even the final falsifying example.
-    """
-
-    normal = "normal"
-    """
-    Standard verbosity. Hypothesis will print the falsifying example, alongside
-    any notes made with |note| (only for the falsfying example).
-    """
-
-    verbose = "verbose"
-    """
-    Increased verbosity. In addition to everything in |Verbosity.normal|, Hypothesis
-    will:
-
-    * Print each test case as it tries it
-    * Print any notes made with |note| for each test case
-    * Print each shrinking attempt
-    * Print all explicit failing examples when using |@example|, instead of only
-      the simplest one
-    """
-
-    debug = "debug"
-    """
-    Even more verbosity. Useful for debugging Hypothesis internals. You probably
-    don't want this.
-    """
+    quiet = 'quiet'
+    '\n    Hypothesis will not print any output, not even the final falsifying example.\n    '
+    normal = 'normal'
+    '\n    Standard verbosity. Hypothesis will print the falsifying example, alongside\n    any notes made with |note| (only for the falsfying example).\n    '
+    verbose = 'verbose'
+    '\n    Increased verbosity. In addition to everything in |Verbosity.normal|, Hypothesis\n    will:\n\n    * Print each test case as it tries it\n    * Print any notes made with |note| for each test case\n    * Print each shrinking attempt\n    * Print all explicit failing examples when using |@example|, instead of only\n      the simplest one\n    '
+    debug = 'debug'
+    "\n    Even more verbosity. Useful for debugging Hypothesis internals. You probably\n    don't want this.\n    "
 
     @classmethod
     def _missing_(cls, value):
-        # deprecation pathway for integer values. Can be removed in Hypothesis 7.
-        if isinstance(value, int) and not isinstance(value, bool):
-            int_to_name = {0: "quiet", 1: "normal", 2: "verbose", 3: "debug"}
-            if value in int_to_name:
-                note_deprecation(
-                    f"Passing Verbosity({value}) as an integer is deprecated. "
-                    "Hypothesis now treats Verbosity values as strings, not integers. "
-                    f"Use Verbosity.{int_to_name[value]} instead.",
-                    since="2025-11-05",
-                    has_codemod=False,
-                    stacklevel=2,
-                )
-                return cls(int_to_name[value])
-        return None
+        pass
 
     def __repr__(self) -> str:
-        return f"Verbosity.{self.name}"
+        return f'Verbosity.{self.name}'
 
     @staticmethod
-    def _int_value(value: "Verbosity") -> int:
-        # we would just map Verbosity keys, except it's not hashable
-        mapping = {
-            Verbosity.quiet.name: 0,
-            Verbosity.normal.name: 1,
-            Verbosity.verbose.name: 2,
-            Verbosity.debug.name: 3,
-        }
-        # make sure we don't forget any new verbosity members
-        assert list(mapping.keys()) == [verbosity.name for verbosity in Verbosity]
-        return mapping[value.name]
+    def _int_value(value: 'Verbosity') -> int:
+        pass
 
     def __eq__(self, other: Any) -> bool:
         if isinstance(other, Verbosity):
@@ -137,77 +58,34 @@ class Verbosity(Enum):
         value2 = Verbosity._int_value(other) if isinstance(other, Verbosity) else other
         return value1 > value2
 
-
 @unique
 class Phase(Enum):
     """Options for the |settings.phases| argument to |@settings|."""
-
-    explicit = "explicit"
-    """
-    Controls whether explicit examples are run.
-    """
-
-    reuse = "reuse"
-    """
-    Controls whether previous examples will be reused.
-    """
-
-    generate = "generate"
-    """
-    Controls whether new examples will be generated.
-    """
-
-    target = "target"
-    """
-    Controls whether examples will be mutated for targeting.
-    """
-
-    shrink = "shrink"
-    """
-    Controls whether examples will be shrunk.
-    """
-
-    explain = "explain"
-    """
-    Controls whether Hypothesis attempts to explain test failures.
-
-    The explain phase has two parts, each of which is best-effort - if Hypothesis
-    can't find a useful explanation, we'll just print the minimal failing example.
-    """
+    explicit = 'explicit'
+    '\n    Controls whether explicit examples are run.\n    '
+    reuse = 'reuse'
+    '\n    Controls whether previous examples will be reused.\n    '
+    generate = 'generate'
+    '\n    Controls whether new examples will be generated.\n    '
+    target = 'target'
+    '\n    Controls whether examples will be mutated for targeting.\n    '
+    shrink = 'shrink'
+    '\n    Controls whether examples will be shrunk.\n    '
+    explain = 'explain'
+    "\n    Controls whether Hypothesis attempts to explain test failures.\n\n    The explain phase has two parts, each of which is best-effort - if Hypothesis\n    can't find a useful explanation, we'll just print the minimal failing example.\n    "
 
     @classmethod
     def _missing_(cls, value):
-        # deprecation pathway for integer values. Can be removed in Hypothesis 7.
-        if isinstance(value, int) and not isinstance(value, bool):
-            int_to_name = {
-                0: "explicit",
-                1: "reuse",
-                2: "generate",
-                3: "target",
-                4: "shrink",
-                5: "explain",
-            }
-            if value in int_to_name:
-                note_deprecation(
-                    f"Passing Phase({value}) as an integer is deprecated. "
-                    "Hypothesis now treats Phase values as strings, not integers. "
-                    f"Use Phase.{int_to_name[value]} instead.",
-                    since="2025-11-05",
-                    has_codemod=False,
-                    stacklevel=2,
-                )
-                return cls(int_to_name[value])
-        return None
+        pass
 
     def __repr__(self) -> str:
-        return f"Phase.{self.name}"
-
+        return f'Phase.{self.name}'
 
 class HealthCheckMeta(EnumMeta):
+
     def __iter__(self):
         deprecated = (HealthCheck.return_value, HealthCheck.not_a_test_method)
-        return iter(x for x in super().__iter__() if x not in deprecated)
-
+        return iter((x for x in super().__iter__() if x not in deprecated))
 
 @unique
 class HealthCheck(Enum, metaclass=HealthCheckMeta):
@@ -256,316 +134,90 @@ class HealthCheck(Enum, metaclass=HealthCheckMeta):
 
     @classmethod
     def _missing_(cls, value):
-        # deprecation pathway for integer values. Can be removed in Hypothesis 7.
-        if isinstance(value, int) and not isinstance(value, bool):
-            int_to_name = {
-                1: "data_too_large",
-                2: "filter_too_much",
-                3: "too_slow",
-                5: "return_value",
-                7: "large_base_example",
-                8: "not_a_test_method",
-                9: "function_scoped_fixture",
-                10: "differing_executors",
-                11: "nested_given",
-            }
-            if value in int_to_name:
-                note_deprecation(
-                    f"Passing HealthCheck({value}) as an integer is deprecated. "
-                    "Hypothesis now treats HealthCheck values as strings, not integers. "
-                    f"Use HealthCheck.{int_to_name[value]} instead.",
-                    since="2025-11-05",
-                    has_codemod=False,
-                    stacklevel=2,
-                )
-                return cls(int_to_name[value])
-        return None
+        pass
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}.{self.name}"
+        return f'{self.__class__.__name__}.{self.name}'
 
     @classmethod
-    def all(cls) -> list["HealthCheck"]:
-        # Skipping of deprecated attributes is handled in HealthCheckMeta.__iter__
-        note_deprecation(
-            "`HealthCheck.all()` is deprecated; use `list(HealthCheck)` instead.",
-            since="2023-04-16",
-            has_codemod=True,
-            stacklevel=1,
-        )
-        return list(HealthCheck)
-
-    data_too_large = "data_too_large"
-    """Checks if too many examples are aborted for being too large.
-
-    This is measured by the number of random choices that Hypothesis makes
-    in order to generate something, not the size of the generated object.
-    For example, choosing a 100MB object from a predefined list would take
-    only a few bits, while generating 10KB of JSON from scratch might trigger
-    this health check.
-    """
-
-    filter_too_much = "filter_too_much"
-    """Check for when the test is filtering out too many examples, either
-    through use of |assume| or |.filter|, or occasionally for Hypothesis
-    internal reasons."""
-
-    too_slow = "too_slow"
-    """
-    Check for when input generation is very slow. Since Hypothesis generates 100
-    (by default) inputs per test execution, a slowdown in generating each input
-    can result in very slow tests overall.
-    """
-
-    return_value = "return_value"
-    """Deprecated; we always error if a test returns a non-None value."""
-
-    large_base_example = "large_base_example"
-    """
-    Checks if the smallest natural input to your test is very large. This makes
-    it difficult for Hypothesis to generate good inputs, especially when trying to
-    shrink failing inputs.
-    """
-
-    not_a_test_method = "not_a_test_method"
-    """Deprecated; we always error if |@given| is applied
-    to a method defined by :class:`python:unittest.TestCase` (i.e. not a test)."""
-
-    function_scoped_fixture = "function_scoped_fixture"
-    """Checks if |@given| has been applied to a test
-    with a pytest function-scoped fixture. Function-scoped fixtures run once
-    for the whole function, not once per example, and this is usually not what
-    you want.
-
-    Because of this limitation, tests that need to set up or reset
-    state for every example need to do so manually within the test itself,
-    typically using an appropriate context manager.
-
-    Suppress this health check only in the rare case that you are using a
-    function-scoped fixture that does not need to be reset between individual
-    examples, but for some reason you cannot use a wider fixture scope
-    (e.g. session scope, module scope, class scope).
-
-    This check requires the :ref:`Hypothesis pytest plugin<pytest-plugin>`,
-    which is enabled by default when running Hypothesis inside pytest."""
-
-    differing_executors = "differing_executors"
-    """Checks if |@given| has been applied to a test
-    which is executed by different :ref:`executors<custom-function-execution>`.
-    If your test function is defined as a method on a class, that class will be
-    your executor, and subclasses executing an inherited test is a common way
-    for things to go wrong.
-
-    The correct fix is often to bring the executor instance under the control
-    of hypothesis by explicit parametrization over, or sampling from,
-    subclasses, or to refactor so that |@given| is
-    specified on leaf subclasses."""
-
-    nested_given = "nested_given"
-    """Checks if |@given| is used inside another
-    |@given|. This results in quadratic generation and
-    shrinking behavior, and can usually be expressed more cleanly by using
-    :func:`~hypothesis.strategies.data` to replace the inner
-    |@given|.
-
-    Nesting @given can be appropriate if you set appropriate limits for the
-    quadratic behavior and cannot easily reexpress the inner function with
-    :func:`~hypothesis.strategies.data`. To suppress this health check, set
-    ``suppress_health_check=[HealthCheck.nested_given]`` on the outer
-    |@given|. Setting it on the inner
-    |@given| has no effect. If you have more than one
-    level of nesting, add a suppression for this health check to every
-    |@given| except the innermost one.
-    """
-
+    def all(cls) -> list['HealthCheck']:
+        pass
+    data_too_large = 'data_too_large'
+    'Checks if too many examples are aborted for being too large.\n\n    This is measured by the number of random choices that Hypothesis makes\n    in order to generate something, not the size of the generated object.\n    For example, choosing a 100MB object from a predefined list would take\n    only a few bits, while generating 10KB of JSON from scratch might trigger\n    this health check.\n    '
+    filter_too_much = 'filter_too_much'
+    'Check for when the test is filtering out too many examples, either\n    through use of |assume| or |.filter|, or occasionally for Hypothesis\n    internal reasons.'
+    too_slow = 'too_slow'
+    '\n    Check for when input generation is very slow. Since Hypothesis generates 100\n    (by default) inputs per test execution, a slowdown in generating each input\n    can result in very slow tests overall.\n    '
+    return_value = 'return_value'
+    'Deprecated; we always error if a test returns a non-None value.'
+    large_base_example = 'large_base_example'
+    '\n    Checks if the smallest natural input to your test is very large. This makes\n    it difficult for Hypothesis to generate good inputs, especially when trying to\n    shrink failing inputs.\n    '
+    not_a_test_method = 'not_a_test_method'
+    'Deprecated; we always error if |@given| is applied\n    to a method defined by :class:`python:unittest.TestCase` (i.e. not a test).'
+    function_scoped_fixture = 'function_scoped_fixture'
+    'Checks if |@given| has been applied to a test\n    with a pytest function-scoped fixture. Function-scoped fixtures run once\n    for the whole function, not once per example, and this is usually not what\n    you want.\n\n    Because of this limitation, tests that need to set up or reset\n    state for every example need to do so manually within the test itself,\n    typically using an appropriate context manager.\n\n    Suppress this health check only in the rare case that you are using a\n    function-scoped fixture that does not need to be reset between individual\n    examples, but for some reason you cannot use a wider fixture scope\n    (e.g. session scope, module scope, class scope).\n\n    This check requires the :ref:`Hypothesis pytest plugin<pytest-plugin>`,\n    which is enabled by default when running Hypothesis inside pytest.'
+    differing_executors = 'differing_executors'
+    'Checks if |@given| has been applied to a test\n    which is executed by different :ref:`executors<custom-function-execution>`.\n    If your test function is defined as a method on a class, that class will be\n    your executor, and subclasses executing an inherited test is a common way\n    for things to go wrong.\n\n    The correct fix is often to bring the executor instance under the control\n    of hypothesis by explicit parametrization over, or sampling from,\n    subclasses, or to refactor so that |@given| is\n    specified on leaf subclasses.'
+    nested_given = 'nested_given'
+    'Checks if |@given| is used inside another\n    |@given|. This results in quadratic generation and\n    shrinking behavior, and can usually be expressed more cleanly by using\n    :func:`~hypothesis.strategies.data` to replace the inner\n    |@given|.\n\n    Nesting @given can be appropriate if you set appropriate limits for the\n    quadratic behavior and cannot easily reexpress the inner function with\n    :func:`~hypothesis.strategies.data`. To suppress this health check, set\n    ``suppress_health_check=[HealthCheck.nested_given]`` on the outer\n    |@given|. Setting it on the inner\n    |@given| has no effect. If you have more than one\n    level of nesting, add a suppression for this health check to every\n    |@given| except the innermost one.\n    '
 
 class duration(datetime.timedelta):
     """A timedelta specifically measured in milliseconds."""
 
     def __repr__(self) -> str:
         ms = self.total_seconds() * 1000
-        return f"timedelta(milliseconds={int(ms) if ms == int(ms) else ms!r})"
-
-
-# see https://adamj.eu/tech/2020/03/09/detect-if-your-tests-are-running-on-ci
-# initially from https://github.com/tox-dev/tox/blob/e911788a/src/tox/util/ci.py
-_CI_VARS = {
-    "CI": None,  # various, including GitHub Actions, Travis CI, and AppVeyor
-    # see https://github.com/tox-dev/tox/issues/3442
-    "__TOX_ENVIRONMENT_VARIABLE_ORIGINAL_CI": None,
-    "TF_BUILD": "true",  # Azure Pipelines
-    "bamboo.buildKey": None,  # Bamboo
-    "BUILDKITE": "true",  # Buildkite
-    "CIRCLECI": "true",  # Circle CI
-    "CIRRUS_CI": "true",  # Cirrus CI
-    "CODEBUILD_BUILD_ID": None,  # CodeBuild
-    "GITHUB_ACTIONS": "true",  # GitHub Actions
-    "GITLAB_CI": None,  # GitLab CI
-    "HEROKU_TEST_RUN_ID": None,  # Heroku CI
-    "TEAMCITY_VERSION": None,  # TeamCity
-}
-
+        return f'timedelta(milliseconds={(int(ms) if ms == int(ms) else ms)!r})'
+_CI_VARS = {'CI': None, '__TOX_ENVIRONMENT_VARIABLE_ORIGINAL_CI': None, 'TF_BUILD': 'true', 'bamboo.buildKey': None, 'BUILDKITE': 'true', 'CIRCLECI': 'true', 'CIRRUS_CI': 'true', 'CODEBUILD_BUILD_ID': None, 'GITHUB_ACTIONS': 'true', 'GITLAB_CI': None, 'HEROKU_TEST_RUN_ID': None, 'TEAMCITY_VERSION': None}
 
 def is_in_ci() -> bool:
-    return any(
-        key in os.environ and (value is None or os.environ[key] == value)
-        for key, value in _CI_VARS.items()
-    )
-
-
-default_variable = DynamicVariable[Optional["settings"]](None)
-
+    pass
+default_variable = DynamicVariable[Optional['settings']](None)
 
 def _validate_choices(name: str, value: T, *, choices: Sequence[object]) -> T:
-    if value not in choices:
-        msg = f"Invalid {name}, {value!r}. Valid choices: {choices!r}"
-        raise InvalidArgument(msg)
-    return value
-
+    pass
 
 def _validate_enum_value(cls: Any, value: object, *, name: str) -> Any:
-    try:
-        return cls(value)
-    except ValueError:
-        raise InvalidArgument(
-            f"{name}={value} is not a valid value. The options "
-            f"are: {', '.join(repr(m.name) for m in cls)}"
-        ) from None
-
+    pass
 
 def _validate_max_examples(max_examples: int) -> int:
-    check_type(int, max_examples, name="max_examples")
-    if max_examples < 1:
-        raise InvalidArgument(
-            f"max_examples={max_examples!r} must be at least one. If you want "
-            "to disable generation entirely, use phases=[Phase.explicit] instead."
-        )
-    return max_examples
+    pass
 
-
-def _validate_database(
-    database: Optional["ExampleDatabase"],
-) -> Optional["ExampleDatabase"]:
-    from hypothesis.database import ExampleDatabase
-
-    if database is None or isinstance(database, ExampleDatabase):
-        return database
-    raise InvalidArgument(
-        "Arguments to the database setting must be None or an instance of "
-        "ExampleDatabase. Use one of the database classes in "
-        "hypothesis.database"
-    )
-
+def _validate_database(database: Optional['ExampleDatabase']) -> Optional['ExampleDatabase']:
+    pass
 
 def _validate_phases(phases: Collection[Phase]) -> Sequence[Phase]:
-    phases = try_convert(tuple, phases, "phases")
-    phases = tuple(
-        _validate_enum_value(Phase, phase, name="phases") for phase in phases
-    )
-    # sort by definition order
-    return tuple(phase for phase in list(Phase) if phase in phases)
-
+    pass
 
 def _validate_stateful_step_count(stateful_step_count: int) -> int:
-    check_type(int, stateful_step_count, name="stateful_step_count")
-    if stateful_step_count < 1:
-        raise InvalidArgument(
-            f"stateful_step_count={stateful_step_count!r} must be at least one."
-        )
-    return stateful_step_count
-
+    pass
 
 def _validate_suppress_health_check(suppressions: object) -> tuple[HealthCheck, ...]:
-    suppressions = try_convert(tuple, suppressions, "suppress_health_check")
-    for health_check in suppressions:
-        if health_check in (HealthCheck.return_value, HealthCheck.not_a_test_method):
-            note_deprecation(
-                f"The {health_check.name} health check is deprecated, because this is always an error.",
-                since="2023-03-15",
-                has_codemod=False,
-                stacklevel=2,
-            )
-    return tuple(
-        _validate_enum_value(HealthCheck, health_check, name="suppress_health_check")
-        for health_check in suppressions
-    )
+    pass
 
-
-def _validate_deadline(
-    deadline: int | float | datetime.timedelta | None,
-) -> duration | None:
-    if deadline is None:
-        return deadline
-    invalid_deadline_error = InvalidArgument(
-        f"deadline={deadline!r} (type {type(deadline).__name__}) must be a timedelta object, "
-        "an integer or float number of milliseconds, or None to disable the "
-        "per-test-case deadline."
-    )
-    if isinstance(deadline, (int, float)):
-        if isinstance(deadline, bool):
-            raise invalid_deadline_error
-        try:
-            deadline = duration(milliseconds=deadline)
-        except OverflowError:
-            raise InvalidArgument(
-                f"deadline={deadline!r} is invalid, because it is too large to represent "
-                "as a timedelta. Use deadline=None to disable deadlines."
-            ) from None
-    if isinstance(deadline, datetime.timedelta):
-        if deadline <= datetime.timedelta(0):
-            raise InvalidArgument(
-                f"deadline={deadline!r} is invalid, because it is impossible to meet a "
-                "deadline <= 0. Use deadline=None to disable deadlines."
-            )
-        return duration(seconds=deadline.total_seconds())
-    raise invalid_deadline_error
-
+def _validate_deadline(deadline: int | float | datetime.timedelta | None) -> duration | None:
+    pass
 
 def _validate_backend(backend: str) -> str:
-    if backend not in AVAILABLE_PROVIDERS:
-        if backend == "crosshair":  # pragma: no cover
-            install = '`pip install "hypothesis[crosshair]"` and try again.'
-            raise InvalidArgument(f"backend={backend!r} is not available.  {install}")
-        raise InvalidArgument(
-            f"backend={backend!r} is not available - maybe you need to install a plugin?"
-            f"\n    Installed backends: {sorted(AVAILABLE_PROVIDERS)!r}"
-        )
-    return backend
-
+    pass
 
 class settingsMeta(type):
+
     def __init__(cls, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
     @property
-    def default(cls) -> Optional["settings"]:
-        v = default_variable.value
-        if v is not None:
-            return v
-        if getattr(settings, "_current_profile", None) is not None:
-            assert settings._current_profile is not None
-            settings.load_profile(settings._current_profile)
-            assert default_variable.value is not None
-        return default_variable.value
+    def default(cls) -> Optional['settings']:
+        pass
 
     def __setattr__(cls, name: str, value: object) -> None:
-        if name == "default":
-            raise AttributeError(
-                "Cannot assign to the property settings.default - "
-                "consider using settings.load_profile instead."
-            )
-        elif not name.startswith("_"):
-            raise AttributeError(
-                f"Cannot assign hypothesis.settings.{name}={value!r} - the settings "
-                "class is immutable.  You can change the global default "
-                "settings with settings.load_profile, or use @settings(...) "
-                "to decorate your test instead."
-            )
+        if name == 'default':
+            raise AttributeError('Cannot assign to the property settings.default - consider using settings.load_profile instead.')
+        elif not name.startswith('_'):
+            raise AttributeError(f'Cannot assign hypothesis.settings.{name}={value!r} - the settings class is immutable.  You can change the global default settings with settings.load_profile, or use @settings(...) to decorate your test instead.')
         super().__setattr__(name, value)
 
     def __repr__(cls):
-        return "hypothesis.settings"
-
+        return 'hypothesis.settings'
 
 class settings(metaclass=settingsMeta):
     """
@@ -653,102 +305,32 @@ class settings(metaclass=settingsMeta):
             max_examples=1000,
         )
     """
-
-    _profiles: ClassVar[dict[str, "settings"]] = {}
+    _profiles: ClassVar[dict[str, 'settings']] = {}
     _current_profile: ClassVar[str | None] = None
 
-    def __init__(
-        self,
-        parent: Optional["settings"] = None,
-        *,
-        # This looks pretty strange, but there's good reason: we want Mypy to detect
-        # bad calls downstream, but not to freak out about the `= not_set` part even
-        # though it's not semantically valid to pass that as an argument value.
-        # The intended use is "like **kwargs, but more tractable for tooling".
-        max_examples: int = not_set,  # type: ignore
-        derandomize: bool = not_set,  # type: ignore
-        database: Optional["ExampleDatabase"] = not_set,  # type: ignore
-        verbosity: "Verbosity" = not_set,  # type: ignore
-        phases: Collection["Phase"] = not_set,  # type: ignore
-        stateful_step_count: int = not_set,  # type: ignore
-        report_multiple_bugs: bool = not_set,  # type: ignore
-        suppress_health_check: Collection["HealthCheck"] = not_set,  # type: ignore
-        deadline: int | float | datetime.timedelta | None = not_set,  # type: ignore
-        print_blob: bool = not_set,  # type: ignore
-        backend: str = not_set,  # type: ignore
-    ) -> None:
+    def __init__(self, parent: Optional['settings']=None, *, max_examples: int=not_set, derandomize: bool=not_set, database: Optional['ExampleDatabase']=not_set, verbosity: 'Verbosity'=not_set, phases: Collection['Phase']=not_set, stateful_step_count: int=not_set, report_multiple_bugs: bool=not_set, suppress_health_check: Collection['HealthCheck']=not_set, deadline: int | float | datetime.timedelta | None=not_set, print_blob: bool=not_set, backend: str=not_set) -> None:
         self._in_definition = True
-
         if parent is not None:
-            check_type(settings, parent, "parent")
+            check_type(settings, parent, 'parent')
         if derandomize not in (not_set, False):
-            if database not in (not_set, None):  # type: ignore
-                raise InvalidArgument(
-                    "derandomize=True implies database=None, so passing "
-                    f"{database=} too is invalid."
-                )
+            if database not in (not_set, None):
+                raise InvalidArgument(f'derandomize=True implies database=None, so passing database={database!r} too is invalid.')
             database = None
-
-        # fallback is None if we're creating the default settings object, and
-        # the parent (or default settings object) otherwise
         self._fallback = parent or settings.default
-        self._max_examples = (
-            self._fallback.max_examples  # type: ignore
-            if max_examples is not_set  # type: ignore
-            else _validate_max_examples(max_examples)
-        )
-        self._derandomize = (
-            self._fallback.derandomize  # type: ignore
-            if derandomize is not_set  # type: ignore
-            else _validate_choices("derandomize", derandomize, choices=[True, False])
-        )
-        if database is not not_set:  # type: ignore
+        self._max_examples = self._fallback.max_examples if max_examples is not_set else _validate_max_examples(max_examples)
+        self._derandomize = self._fallback.derandomize if derandomize is not_set else _validate_choices('derandomize', derandomize, choices=[True, False])
+        if database is not not_set:
             database = _validate_database(database)
         self._database = database
         self._cached_database = None
-        self._verbosity = (
-            self._fallback.verbosity  # type: ignore
-            if verbosity is not_set  # type: ignore
-            else _validate_enum_value(Verbosity, verbosity, name="verbosity")
-        )
-        self._phases = (
-            self._fallback.phases  # type: ignore
-            if phases is not_set  # type: ignore
-            else _validate_phases(phases)
-        )
-        self._stateful_step_count = (
-            self._fallback.stateful_step_count  # type: ignore
-            if stateful_step_count is not_set  # type: ignore
-            else _validate_stateful_step_count(stateful_step_count)
-        )
-        self._report_multiple_bugs = (
-            self._fallback.report_multiple_bugs  # type: ignore
-            if report_multiple_bugs is not_set  # type: ignore
-            else _validate_choices(
-                "report_multiple_bugs", report_multiple_bugs, choices=[True, False]
-            )
-        )
-        self._suppress_health_check = (
-            self._fallback.suppress_health_check  # type: ignore
-            if suppress_health_check is not_set  # type: ignore
-            else _validate_suppress_health_check(suppress_health_check)
-        )
-        self._deadline = (
-            self._fallback.deadline  # type: ignore
-            if deadline is not_set  # type: ignore
-            else _validate_deadline(deadline)
-        )
-        self._print_blob = (
-            self._fallback.print_blob  # type: ignore
-            if print_blob is not_set  # type: ignore
-            else _validate_choices("print_blob", print_blob, choices=[True, False])
-        )
-        self._backend = (
-            self._fallback.backend  # type: ignore
-            if backend is not_set  # type: ignore
-            else _validate_backend(backend)
-        )
-
+        self._verbosity = self._fallback.verbosity if verbosity is not_set else _validate_enum_value(Verbosity, verbosity, name='verbosity')
+        self._phases = self._fallback.phases if phases is not_set else _validate_phases(phases)
+        self._stateful_step_count = self._fallback.stateful_step_count if stateful_step_count is not_set else _validate_stateful_step_count(stateful_step_count)
+        self._report_multiple_bugs = self._fallback.report_multiple_bugs if report_multiple_bugs is not_set else _validate_choices('report_multiple_bugs', report_multiple_bugs, choices=[True, False])
+        self._suppress_health_check = self._fallback.suppress_health_check if suppress_health_check is not_set else _validate_suppress_health_check(suppress_health_check)
+        self._deadline = self._fallback.deadline if deadline is not_set else _validate_deadline(deadline)
+        self._print_blob = self._fallback.print_blob if print_blob is not_set else _validate_choices('print_blob', print_blob, choices=[True, False])
+        self._backend = self._fallback.backend if backend is not_set else _validate_backend(backend)
         self._in_definition = False
 
     @property
@@ -776,7 +358,7 @@ class settings(metaclass=settingsMeta):
 
         The default max examples is ``100``.
         """
-        return self._max_examples
+        pass
 
     @property
     def derandomize(self):
@@ -793,7 +375,7 @@ class settings(metaclass=settingsMeta):
 
         The default is ``False``. If running on CI, the default is ``True`` instead.
         """
-        return self._derandomize
+        pass
 
     @property
     def database(self):
@@ -811,27 +393,7 @@ class settings(metaclass=settingsMeta):
         See the :ref:`database documentation <database>` for a list of database
         classes, and how to define custom database classes.
         """
-        from hypothesis.database import _db_for_path
-
-        # settings.database has two conflicting requirements:
-        # * The default settings should respect changes to set_hypothesis_home_dir
-        #   in-between accesses
-        # * `s.database is s.database` should be true, except for the default settings
-        #
-        # We therefore cache s.database for everything except the default settings,
-        # which always recomputes dynamically.
-        if self._fallback is None:
-            # if self._fallback is None, we are the default settings, at which point
-            # we should recompute the database dynamically
-            assert self._database is not_set
-            return _db_for_path(not_set)
-
-        # otherwise, we cache the database
-        if self._cached_database is None:
-            self._cached_database = (
-                self._fallback.database if self._database is not_set else self._database
-            )
-        return self._cached_database
+        pass
 
     @property
     def verbosity(self):
@@ -878,7 +440,7 @@ class settings(metaclass=settingsMeta):
         output capturing for passing tests <pytest:how-to/capture-stdout-stderr>`
         to see verbose output as tests run.
         """
-        return self._verbosity
+        pass
 
     @property
     def phases(self):
@@ -937,8 +499,7 @@ class settings(metaclass=settingsMeta):
         Hypothesis couldn't efficiently find one, not that no explanation (or
         simpler failing example) exists.
         """
-
-        return self._phases
+        pass
 
     @property
     def stateful_step_count(self):
@@ -951,7 +512,7 @@ class settings(metaclass=settingsMeta):
 
         The default stateful step count is ``50``.
         """
-        return self._stateful_step_count
+        pass
 
     @property
     def report_multiple_bugs(self):
@@ -963,7 +524,7 @@ class settings(metaclass=settingsMeta):
 
         The default value is ``True``.
         """
-        return self._report_multiple_bugs
+        pass
 
     @property
     def suppress_health_check(self):
@@ -990,7 +551,7 @@ class settings(metaclass=settingsMeta):
 
             See also the :doc:`/how-to/suppress-healthchecks` how-to.
         """
-        return self._suppress_health_check
+        pass
 
     @property
     def deadline(self):
@@ -1005,7 +566,7 @@ class settings(metaclass=settingsMeta):
         The default deadline is 200 milliseconds. If running on CI, the default is
         ``None`` instead.
         """
-        return self._deadline
+        pass
 
     @property
     def print_blob(self):
@@ -1015,7 +576,7 @@ class settings(metaclass=settingsMeta):
 
         The default value is ``False``. If running on CI, the default is ``True`` instead.
         """
-        return self._print_blob
+        pass
 
     @property
     def backend(self):
@@ -1028,84 +589,48 @@ class settings(metaclass=settingsMeta):
         primitive types. We support heuristic-random, solver-based, and fuzzing-based
         backends.
         """
-        return self._backend
+        pass
 
     def __call__(self, test: T) -> T:
         """Make the settings object (self) an attribute of the test.
 
         The settings are later discovered by looking them up on the test itself.
         """
-        # Aliasing as Any avoids mypy errors (attr-defined) when accessing and
-        # setting custom attributes on the decorated function or class.
         _test: Any = test
-
-        # Using the alias here avoids a mypy error (return-value) later when
-        # ``test`` is returned, because this check results in type refinement.
         if not callable(_test):
-            raise InvalidArgument(
-                "settings objects can be called as a decorator with @given, "
-                f"but decorated {test=} is not callable."
-            )
+            raise InvalidArgument(f'settings objects can be called as a decorator with @given, but decorated test={test!r} is not callable.')
         if inspect.isclass(test):
             from hypothesis.stateful import RuleBasedStateMachine
-
             if issubclass(_test, RuleBasedStateMachine):
-                attr_name = "_hypothesis_internal_settings_applied"
+                attr_name = '_hypothesis_internal_settings_applied'
                 if getattr(test, attr_name, False):
-                    raise InvalidArgument(
-                        "Applying the @settings decorator twice would "
-                        "overwrite the first version; merge their arguments "
-                        "instead."
-                    )
+                    raise InvalidArgument('Applying the @settings decorator twice would overwrite the first version; merge their arguments instead.')
                 setattr(test, attr_name, True)
                 _test.TestCase.settings = self
                 return test
             else:
-                raise InvalidArgument(
-                    "@settings(...) can only be used as a decorator on "
-                    "functions, or on subclasses of RuleBasedStateMachine."
-                )
-        if hasattr(_test, "_hypothesis_internal_settings_applied"):
-            # Can't use _hypothesis_internal_use_settings as an indicator that
-            # @settings was applied, because @given also assigns that attribute.
+                raise InvalidArgument('@settings(...) can only be used as a decorator on functions, or on subclasses of RuleBasedStateMachine.')
+        if hasattr(_test, '_hypothesis_internal_settings_applied'):
             descr = get_pretty_function_description(test)
-            raise InvalidArgument(
-                f"{descr} has already been decorated with a settings object.\n"
-                f"    Previous:  {_test._hypothesis_internal_use_settings!r}\n"
-                f"    This:  {self!r}"
-            )
-
+            raise InvalidArgument(f'{descr} has already been decorated with a settings object.\n    Previous:  {_test._hypothesis_internal_use_settings!r}\n    This:  {self!r}')
         _test._hypothesis_internal_use_settings = self
         _test._hypothesis_internal_settings_applied = True
         return test
 
     def __setattr__(self, name: str, value: object) -> None:
-        if not name.startswith("_") and not self._in_definition:
-            raise AttributeError("settings objects are immutable")
+        if not name.startswith('_') and (not self._in_definition):
+            raise AttributeError('settings objects are immutable')
         return super().__setattr__(name, value)
 
     def __repr__(self) -> str:
-        bits = sorted(
-            f"{name}={getattr(self, name)!r}"
-            for name in all_settings
-            if (name != "backend" or len(AVAILABLE_PROVIDERS) > 1)  # experimental
-        )
-        return "settings({})".format(", ".join(bits))
+        bits = sorted((f'{name}={getattr(self, name)!r}' for name in all_settings if name != 'backend' or len(AVAILABLE_PROVIDERS) > 1))
+        return 'settings({})'.format(', '.join(bits))
 
     def show_changed(self) -> str:
-        bits = []
-        for name in all_settings:
-            value = getattr(self, name)
-            if value != getattr(default, name):
-                bits.append(f"{name}={value!r}")
-        return ", ".join(sorted(bits, key=len))
+        pass
 
     @staticmethod
-    def register_profile(
-        name: str,
-        parent: Optional["settings"] = None,
-        **kwargs: Any,
-    ) -> None:
+    def register_profile(name: str, parent: Optional['settings']=None, **kwargs: Any) -> None:
         """
         Register a settings object as a settings profile, under the name ``name``.
         The ``parent`` and ``kwargs`` arguments to this method are as for
@@ -1119,44 +644,15 @@ class settings(metaclass=settingsMeta):
         Registered settings profiles can be retrieved later by name with
         |settings.get_profile|.
         """
-        check_type(str, name, "name")
-
-        if (
-            default_variable.value
-            and settings._current_profile
-            and default_variable.value != settings._profiles[settings._current_profile]
-        ):
-            note_deprecation(
-                "Cannot register a settings profile when the current settings differ "
-                "from the current profile (usually due to an @settings decorator). "
-                "Register profiles at module level instead.",
-                since="2025-11-15",
-                has_codemod=False,
-            )
-
-        # if we just pass the parent and no kwargs, like
-        #   settings.register_profile(settings(max_examples=10))
-        # then optimize out the pointless intermediate settings object which
-        # would just forward everything to the parent.
-        settings._profiles[name] = (
-            parent
-            if parent is not None and not kwargs
-            else settings(parent=parent, **kwargs)
-        )
-        if settings._current_profile == name:
-            settings.load_profile(name)
+        pass
 
     @staticmethod
-    def get_profile(name: str) -> "settings":
+    def get_profile(name: str) -> 'settings':
         """
         Returns the settings profile registered under ``name``. If no settings
         profile is registered under ``name``, raises |InvalidArgument|.
         """
-        check_type(str, name, "name")
-        try:
-            return settings._profiles[name]
-        except KeyError:
-            raise InvalidArgument(f"Profile {name!r} is not registered") from None
+        pass
 
     @staticmethod
     def load_profile(name: str) -> None:
@@ -1165,9 +661,7 @@ class settings(metaclass=settingsMeta):
 
         If no settings profile is registered under ``name``, raises |InvalidArgument|.
         """
-        check_type(str, name, "name")
-        settings._current_profile = name
-        default_variable.value = settings.get_profile(name)
+        pass
 
     @staticmethod
     def get_current_profile_name() -> str:
@@ -1180,56 +674,18 @@ class settings(metaclass=settingsMeta):
             >>> settings.get_current_profile_name()
             'myprofile'
         """
-        assert settings._current_profile is not None
-        return settings._current_profile
-
+        pass
 
 @contextlib.contextmanager
 def local_settings(s: settings) -> Generator[settings, None, None]:
-    with default_variable.with_value(s):
-        yield s
-
-
-default = settings(
-    max_examples=100,
-    derandomize=False,
-    database=not_set,  # type: ignore
-    verbosity=Verbosity.normal,
-    phases=tuple(Phase),
-    stateful_step_count=50,
-    report_multiple_bugs=True,
-    suppress_health_check=(),
-    deadline=duration(milliseconds=200),
-    print_blob=False,
-    backend="hypothesis",
-)
-settings.register_profile("default", default)
-settings.load_profile("default")
-
+    pass
+default = settings(max_examples=100, derandomize=False, database=not_set, verbosity=Verbosity.normal, phases=tuple(Phase), stateful_step_count=50, report_multiple_bugs=True, suppress_health_check=(), deadline=duration(milliseconds=200), print_blob=False, backend='hypothesis')
+settings.register_profile('default', default)
+settings.load_profile('default')
 assert settings.default is not None
-
-CI = settings(
-    derandomize=True,
-    deadline=None,
-    database=None,
-    print_blob=True,
-    suppress_health_check=[HealthCheck.too_slow],
-)
-
-settings.register_profile("ci", CI)
-
-
-if is_in_ci():  # pragma: no cover # covered in ci, but not locally
-    settings.load_profile("ci")
-
+CI = settings(derandomize=True, deadline=None, database=None, print_blob=True, suppress_health_check=[HealthCheck.too_slow])
+settings.register_profile('ci', CI)
+if is_in_ci():
+    settings.load_profile('ci')
 assert settings.default is not None
-
-
-# Check that the kwonly args to settings.__init__ is the same as the set of
-# defined settings - in case we've added or remove something from one but
-# not the other.
-assert set(all_settings) == {
-    p.name
-    for p in inspect.signature(settings.__init__).parameters.values()
-    if p.kind == inspect.Parameter.KEYWORD_ONLY
-}
+assert set(all_settings) == {p.name for p in inspect.signature(settings.__init__).parameters.values() if p.kind == inspect.Parameter.KEYWORD_ONLY}

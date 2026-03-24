@@ -1,32 +1,12 @@
-# This file is part of Hypothesis, which may be found at
-# https://github.com/HypothesisWorks/hypothesis/
-#
-# Copyright the Hypothesis Authors.
-# Individual contributors are listed in AUTHORS.rst and the git log.
-#
-# This Source Code Form is subject to the terms of the Mozilla Public License,
-# v. 2.0. If a copy of the MPL was not distributed with this file, You can
-# obtain one at https://mozilla.org/MPL/2.0/.
-
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NoReturn
-
 from hypothesis.internal.conjecture.data import ConjectureData
 from hypothesis.internal.reflection import get_pretty_function_description
-from hypothesis.strategies._internal.strategies import (
-    Ex,
-    RecurT,
-    SampledFromStrategy,
-    SearchStrategy,
-    T,
-    is_hashable,
-)
+from hypothesis.strategies._internal.strategies import Ex, RecurT, SampledFromStrategy, SearchStrategy, T, is_hashable
 from hypothesis.strategies._internal.utils import cacheable, defines_strategy
 from hypothesis.utils.conventions import UniqueIdentifier
-
 if TYPE_CHECKING:
     from typing_extensions import Never
-
 
 class JustStrategy(SampledFromStrategy[Ex]):
     """A strategy which always returns a single fixed value.
@@ -43,26 +23,19 @@ class JustStrategy(SampledFromStrategy[Ex]):
 
     @property
     def value(self) -> Ex:
-        return self.elements[0]
+        pass
 
     def __repr__(self) -> str:
-        suffix = "".join(
-            f".{name}({get_pretty_function_description(f)})"
-            for name, f in self._transformations
-        )
+        suffix = ''.join((f'.{name}({get_pretty_function_description(f)})' for name, f in self._transformations))
         if self.value is None:
-            return "none()" + suffix
-        return f"just({get_pretty_function_description(self.value)}){suffix}"
+            return 'none()' + suffix
+        return f'just({get_pretty_function_description(self.value)}){suffix}'
 
     def calc_is_cacheable(self, recur: RecurT) -> bool:
-        return is_hashable(self.value)
+        pass
 
     def do_filtered_draw(self, data: ConjectureData) -> Ex | UniqueIdentifier:
-        # The parent class's `do_draw` implementation delegates directly to
-        # `do_filtered_draw`, which we can greatly simplify in this case since
-        # we have exactly one value. (This also avoids drawing any data.)
-        return self._transform(self.value)
-
+        pass
 
 @defines_strategy(eager=True)
 def just(value: T) -> SearchStrategy[T]:
@@ -76,8 +49,7 @@ def just(value: T) -> SearchStrategy[T]:
 
     Examples from this strategy do not shrink (because there is only one).
     """
-    return JustStrategy([value])
-
+    pass
 
 @defines_strategy(force_reusable_values=True)
 def none() -> SearchStrategy[None]:
@@ -86,53 +58,46 @@ def none() -> SearchStrategy[None]:
     Examples from this strategy do not shrink (because there is only
     one).
     """
-    return just(None)
+    pass
 
+class Nothing(SearchStrategy['Never']):
 
-class Nothing(SearchStrategy["Never"]):
     def calc_is_empty(self, recur: RecurT) -> bool:
-        return True
+        pass
 
     def do_draw(self, data: ConjectureData) -> NoReturn:
-        # This method should never be called because draw() will mark the
-        # data as invalid immediately because is_empty is True.
-        raise NotImplementedError("This should never happen")
+        pass
 
     def calc_has_reusable_values(self, recur: RecurT) -> bool:
-        return True
+        pass
 
     def __repr__(self) -> str:
-        return "nothing()"
+        return 'nothing()'
 
-    def map(self, pack: Callable[[Any], Any]) -> SearchStrategy["Never"]:
-        return self
+    def map(self, pack: Callable[[Any], Any]) -> SearchStrategy['Never']:
+        pass
 
-    def filter(self, condition: Callable[[Any], Any]) -> "SearchStrategy[Never]":
-        return self
+    def filter(self, condition: Callable[[Any], Any]) -> 'SearchStrategy[Never]':
+        pass
 
-    def flatmap(
-        self, expand: Callable[[Any], "SearchStrategy[Any]"]
-    ) -> "SearchStrategy[Never]":
-        return self
-
-
+    def flatmap(self, expand: Callable[[Any], 'SearchStrategy[Any]']) -> 'SearchStrategy[Never]':
+        pass
 NOTHING = Nothing()
-
 
 @cacheable
 @defines_strategy(eager=True)
-def nothing() -> SearchStrategy["Never"]:
+def nothing() -> SearchStrategy['Never']:
     """This strategy never successfully draws a value and will always reject on
     an attempt to draw.
 
     Examples from this strategy do not shrink (because there are none).
     """
-    return NOTHING
-
+    pass
 
 class BooleansStrategy(SearchStrategy[bool]):
+
     def do_draw(self, data: ConjectureData) -> bool:
-        return data.draw_boolean()
+        pass
 
     def __repr__(self) -> str:
-        return "booleans()"
+        return 'booleans()'
